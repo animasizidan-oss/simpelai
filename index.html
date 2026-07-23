@@ -1,0 +1,1283 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { 
+  Rocket, Smartphone, Tablet, Monitor, UploadCloud, Plus, Lightbulb, Sparkles, 
+  Youtube, Instagram, Layers, Settings2, Video, Crop, X, Check, ImageIcon, 
+  FileText, Download, Loader2, AlertCircle, Copy, ImagePlus, ArrowDownToLine,
+  LayoutTemplate, Mic, PlaySquare, Palette, Cpu, UserCheck, ChevronDown, ChevronUp,
+  Share2, CheckCheck, Facebook, Lock, Mail, LogOut, MessageSquare, Music, Shield, UserPlus, Trash2
+} from 'lucide-react';
+
+const firebaseConfig = {
+  apiKey: "PASTE_API_KEY_DISINI",
+  authDomain: "PASTE_AUTH_DOMAIN_DISINI",
+  projectId: "PASTE_PROJECT_ID_DISINI",
+  storageBucket: "PASTE_STORAGE_BUCKET_DISINI",
+  messagingSenderId: "PASTE_SENDER_ID_DISINI",
+  appId: "PASTE_APP_ID_DISINI"
+};
+
+const ImageCropper = ({ rawImage, onSave, onCancel }) => {
+  const imageRef = useRef(null);
+  const [crop, setCrop] = useState({ x: 10, y: 10, w: 80, h: 80 }); 
+  const [drag, setDrag] = useState(null);
+
+  const handleDragStart = (e, type) => {
+    e.preventDefault(); e.stopPropagation();
+    if (!imageRef.current) return;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    const rect = imageRef.current.getBoundingClientRect();
+    setDrag({ type, startX: clientX, startY: clientY, startCrop: { ...crop }, rectW: rect.width, rectH: rect.height });
+  };
+
+  const handleDragMove = (e) => {
+    if (!drag) return;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    const dx = ((clientX - drag.startX) / drag.rectW) * 100;
+    const dy = ((clientY - drag.startY) / drag.rectH) * 100;
+
+    let { x, y, w, h } = drag.startCrop;
+
+    if (drag.type === 'move') {
+      x = Math.max(0, Math.min(100 - w, x + dx)); 
+      y = Math.max(0, Math.min(100 - h, y + dy));
+    } else {
+      let left = x; let right = x + w; let top = y; let bottom = y + h;
+      if (drag.type.includes('n')) top = Math.max(0, y + dy);
+      if (drag.type.includes('s')) bottom = Math.min(100, y + h + dy);
+      if (drag.type.includes('w')) left = Math.max(0, x + dx);
+      if (drag.type.includes('e')) right = Math.min(100, x + w + dx);
+      if (drag.type.includes('n')) top = Math.min(top, bottom - 5);
+      if (drag.type.includes('s')) bottom = Math.max(bottom, top + 5);
+      if (drag.type.includes('w')) left = Math.min(left, right - 5);
+      if (drag.type.includes('e')) right = Math.max(right, left + 5);
+      x = left; y = top; w = right - left; h = bottom - top;
+    }
+    setCrop({ x, y, w, h });
+  };
+
+  const handleDragEnd = () => setDrag(null);
+
+  const handleSaveCrop = () => {
+    if (!imageRef.current || crop.w === 0 || crop.h === 0) return;
+    const img = new Image(); img.src = rawImage;
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const scaleX = img.naturalWidth / 100; const scaleY = img.naturalHeight / 100;
+      canvas.width = crop.w * scaleX; canvas.height = crop.h * scaleY;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, crop.x * scaleX, crop.y * scaleY, crop.w * scaleX, crop.h * scaleY, 0, 0, canvas.width, canvas.height);
+      onSave(canvas.toDataURL('image/jpeg', 0.9));
+    };
+  };
+
+  return (
+    <div 
+      className="fixed inset-0 z-[100] bg-black/95 flex flex-col items-center justify-center p-4 sm:p-8 select-none touch-none"
+      onMouseMove={handleDragMove} onMouseUp={handleDragEnd} onMouseLeave={handleDragEnd}
+      onTouchMove={handleDragMove} onTouchEnd={handleDragEnd}
+    >
+      <div className="flex justify-between items-center w-full max-w-2xl mb-4 text-white">
+        <h3 className="font-bold flex items-center gap-2"><Crop className="w-5 h-5"/> Sesuaikan Gambar</h3>
+        <button onClick={onCancel} className="p-2 hover:bg-white/10 rounded-full transition-colors"><X className="w-6 h-6"/></button>
+      </div>
+      <div className="relative inline-block max-w-full max-h-[70vh] bg-gray-900 rounded-lg overflow-hidden border border-gray-700 shadow-2xl">
+        <img ref={imageRef} src={rawImage} alt="Crop" className="max-w-full max-h-[70vh] object-contain pointer-events-none" draggable="false" />
+        <div className="absolute inset-0 bg-black/50 pointer-events-none" style={{ clipPath: `polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%, 0% ${crop.y}%, ${crop.x}% ${crop.y}%, ${crop.x}% ${crop.y + crop.h}%, ${crop.x + crop.w}% ${crop.y + crop.h}%, ${crop.x + crop.w}% ${crop.y}%, 0% ${crop.y}%)`}}></div>
+        <div className="absolute border-2 border-yellow-400 bg-yellow-400/10 cursor-move flex items-center justify-center group" style={{ left: `${crop.x}%`, top: `${crop.y}%`, width: `${crop.w}%`, height: `${crop.h}%` }} onMouseDown={(e) => handleDragStart(e, 'move')} onTouchStart={(e) => handleDragStart(e, 'move')}>
+          <div className="absolute inset-0 grid grid-cols-3 grid-rows-3 pointer-events-none opacity-50">
+            <div className="border-r border-b border-white/50"></div><div className="border-r border-b border-white/50"></div><div className="border-b border-white/50"></div>
+            <div className="border-r border-b border-white/50"></div><div className="border-r border-b border-white/50"></div><div className="border-b border-white/50"></div>
+            <div className="border-r border-white/50"></div><div className="border-r border-white/50"></div><div></div>
+          </div>
+          <div className="absolute -top-2 -left-2 w-4 h-4 bg-white border border-gray-900 cursor-nw-resize shadow-md rounded-sm" onMouseDown={(e) => handleDragStart(e, 'nw')} onTouchStart={(e) => handleDragStart(e, 'nw')}></div>
+          <div className="absolute -top-2 -right-2 w-4 h-4 bg-white border border-gray-900 cursor-ne-resize shadow-md rounded-sm" onMouseDown={(e) => handleDragStart(e, 'ne')} onTouchStart={(e) => handleDragStart(e, 'ne')}></div>
+          <div className="absolute -bottom-2 -left-2 w-4 h-4 bg-white border border-gray-900 cursor-sw-resize shadow-md rounded-sm" onMouseDown={(e) => handleDragStart(e, 'sw')} onTouchStart={(e) => handleDragStart(e, 'sw')}></div>
+          <div className="absolute -bottom-2 -right-2 w-4 h-4 bg-white border border-gray-900 cursor-se-resize shadow-md rounded-sm" onMouseDown={(e) => handleDragStart(e, 'se')} onTouchStart={(e) => handleDragStart(e, 'se')}></div>
+          <div className="absolute -top-2 left-1/2 -translate-x-1/2 w-8 h-4 bg-white border border-gray-900 cursor-n-resize shadow-md rounded-full" onMouseDown={(e) => handleDragStart(e, 'n')} onTouchStart={(e) => handleDragStart(e, 'n')}></div>
+          <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-8 h-4 bg-white border border-gray-900 cursor-s-resize shadow-md rounded-full" onMouseDown={(e) => handleDragStart(e, 's')} onTouchStart={(e) => handleDragStart(e, 's')}></div>
+          <div className="absolute top-1/2 -left-2 -translate-y-1/2 w-4 h-8 bg-white border border-gray-900 cursor-w-resize shadow-md rounded-full" onMouseDown={(e) => handleDragStart(e, 'w')} onTouchStart={(e) => handleDragStart(e, 'w')}></div>
+          <div className="absolute top-1/2 -right-2 -translate-y-1/2 w-4 h-8 bg-white border border-gray-900 cursor-e-resize shadow-md rounded-full" onMouseDown={(e) => handleDragStart(e, 'e')} onTouchStart={(e) => handleDragStart(e, 'e')}></div>
+        </div>
+      </div>
+      <div className="flex gap-4 mt-8 w-full max-w-2xl">
+        <button onClick={onCancel} className="flex-1 py-3 px-4 bg-gray-800 hover:bg-gray-700 text-white font-semibold rounded-xl transition-colors">Batal</button>
+        <button onClick={handleSaveCrop} className="flex-1 py-3 px-4 bg-yellow-500 hover:bg-yellow-400 text-black font-bold rounded-xl flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(234,179,8,0.4)] transition-transform active:scale-95"><Check className="w-5 h-5"/> Simpan Potongan</button>
+      </div>
+    </div>
+  );
+};
+
+const MainGeneratorApp = ({ userEmail, userRole, onLogout }) => {
+  const [systemView, setSystemView] = useState('pc');
+  const [modelType, setModelType] = useState('ai'); 
+  const [voiceFormat, setVoiceFormat] = useState('narasi');
+  const [previewTab, setPreviewTab] = useState('youtube');
+  const [orientation, setOrientation] = useState('Handphone (9:16) - TikTok/Reels');
+  const [isDataLoaded, setIsDataLoaded] = useState(false);
+
+  const [mainTopic, setMainTopic] = useState('');
+  const [optionalDetail, setOptionalDetail] = useState('');
+  const [visualStyle, setVisualStyle] = useState('');
+  const [modelCustomDetails, setModelCustomDetails] = useState('');
+
+  const [videoStyle, setVideoStyle] = useState('');
+  const [showVideoStyleMenu, setShowVideoStyleMenu] = useState(false);
+
+  const fileInputRef = useRef(null);
+  const [mainPhoto, setMainPhoto] = useState(null); 
+  const [supportingPhotos, setSupportingPhotos] = useState([]); 
+  const [activeTarget, setActiveTarget] = useState(null); 
+
+  const customFileInputRef = useRef(null);
+  const [customMainPhoto, setCustomMainPhoto] = useState(null);
+  const [customSupportingPhotos, setCustomSupportingPhotos] = useState([]);
+  const [customActiveTarget, setCustomActiveTarget] = useState(null);
+
+  const [rawImage, setRawImage] = useState(null); 
+  const [isCropping, setIsCropping] = useState(false); 
+  const [cropSourceType, setCropSourceType] = useState('main'); 
+
+  const [isGeneratingSheet, setIsGeneratingSheet] = useState(false);
+  const [isGeneratingModel, setIsGeneratingModel] = useState(false);
+  const [generatedSheetImage, setGeneratedSheetImage] = useState(null);
+  const [generatedModelImage, setGeneratedModelImage] = useState(null);
+  const [generationSheetError, setGenerationSheetError] = useState(null);
+  const [generationModelError, setGenerationModelError] = useState(null);
+  
+  const sheetResultRef = useRef(null);
+  const modelSheetResultRef = useRef(null);
+  const ideaResultRef = useRef(null);
+  const previewResultRef = useRef(null);
+
+  const [ideaInput, setIdeaInput] = useState('');
+  const [isGeneratingIdea, setIsGeneratingIdea] = useState(false);
+  const [parsedIdeas, setParsedIdeas] = useState([]);
+  const [ideaError, setIdeaError] = useState(null);
+
+  const [isGeneratingContent, setIsGeneratingContent] = useState(false);
+  const [generatedContentResult, setGeneratedContentResult] = useState(null);
+  const [contentError, setContentError] = useState(null);
+  const [copiedSection, setCopiedSection] = useState(null);
+
+  const daftarGayaVideo = [
+    "POV", "Storytelling personal", "Day in my life", "GRWM", "Unboxing",
+    "Review jujur", "Before-After", "Perbandingan produk", "Edu-commerce/edutainment",
+    "Tutorial/how-to", "Hook harga/diskon", "Live shopping style", "ASMR", "Reaction/skit pendek"
+  ];
+
+  useEffect(() => {
+    const savedData = localStorage.getItem('simpelAI_Data_V4');
+    if (savedData) {
+      try {
+        const parsed = JSON.parse(savedData);
+        if (parsed.systemView) setSystemView(parsed.systemView);
+        if (parsed.modelType) setModelType(parsed.modelType);
+        if (parsed.voiceFormat) setVoiceFormat(parsed.voiceFormat);
+        if (parsed.orientation) setOrientation(parsed.orientation);
+        if (parsed.mainTopic) setMainTopic(parsed.mainTopic);
+        if (parsed.optionalDetail) setOptionalDetail(parsed.optionalDetail);
+        if (parsed.visualStyle) setVisualStyle(parsed.visualStyle);
+        if (parsed.modelCustomDetails) setModelCustomDetails(parsed.modelCustomDetails);
+        if (parsed.mainPhoto) setMainPhoto(parsed.mainPhoto);
+        if (parsed.supportingPhotos) setSupportingPhotos(parsed.supportingPhotos);
+        if (parsed.customMainPhoto) setCustomMainPhoto(parsed.customMainPhoto);
+        if (parsed.customSupportingPhotos) setCustomSupportingPhotos(parsed.customSupportingPhotos);
+        if (parsed.ideaInput) setIdeaInput(parsed.ideaInput);
+        if (parsed.parsedIdeas) setParsedIdeas(parsed.parsedIdeas);
+        if (parsed.videoStyle) setVideoStyle(parsed.videoStyle);
+      } catch (e) {
+        console.error("Gagal memuat save data", e);
+      }
+    }
+    setIsDataLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (isDataLoaded) {
+      const dataToSave = {
+        systemView, modelType, voiceFormat, orientation, mainTopic, optionalDetail,
+        visualStyle, modelCustomDetails, mainPhoto, supportingPhotos,
+        customMainPhoto, customSupportingPhotos, ideaInput, parsedIdeas, videoStyle
+      };
+      localStorage.setItem('simpelAI_Data_V4', JSON.stringify(dataToSave));
+    }
+  }, [
+    systemView, modelType, voiceFormat, orientation, mainTopic, optionalDetail,
+    visualStyle, modelCustomDetails, mainPhoto, supportingPhotos,
+    customMainPhoto, customSupportingPhotos, ideaInput, parsedIdeas, videoStyle, isDataLoaded
+  ]);
+
+  const getContainerWidth = () => {
+    switch(systemView) {
+      case 'hp': return 'max-w-[400px]'; 
+      case 'tablet': return 'max-w-[768px]'; 
+      case 'pc': return 'max-w-[1024px]'; 
+      default: return 'max-w-[1024px]';
+    }
+  };
+
+  const handleFileChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        setRawImage(ev.target.result);
+        setCropSourceType('main');
+        setIsCropping(true);
+      };
+      reader.readAsDataURL(file);
+    }
+    e.target.value = '';
+  };
+
+  const handleCustomFileChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        setRawImage(ev.target.result);
+        setCropSourceType('custom');
+        setIsCropping(true);
+      };
+      reader.readAsDataURL(file);
+    }
+    e.target.value = '';
+  };
+
+  const handleSaveCroppedImage = (croppedData) => {
+    if (cropSourceType === 'main') {
+      if (activeTarget === 'main') setMainPhoto(croppedData);
+      else {
+        const newArr = [...supportingPhotos]; 
+        newArr[activeTarget] = croppedData; 
+        setSupportingPhotos(newArr);
+      }
+    } else {
+      if (customActiveTarget === 'main') setCustomMainPhoto(croppedData);
+      else {
+        const newArr = [...customSupportingPhotos];
+        newArr[customActiveTarget] = croppedData;
+        setCustomSupportingPhotos(newArr);
+      }
+    }
+    setIsCropping(false); 
+    setRawImage(null);
+  };
+
+  const generateImageWithBackoff = async (payload, retries = 3) => {
+    const apiKey = "";
+    const delays = [1000, 2000, 4000];
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image-preview:generateContent?key=${apiKey}`;
+
+    let lastError = null;
+    for (let i = 0; i < retries; i++) {
+      try {
+        const response = await fetch(url, { 
+          method: 'POST', 
+          headers: { 'Content-Type': 'application/json' }, 
+          body: JSON.stringify(payload) 
+        });
+        
+        const result = await response.json();
+        
+        if (!response.ok) {
+           throw new Error(result.error?.message || `HTTP error! status: ${response.status}`);
+        }
+        
+        const part = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+        if (part && part.inlineData && part.inlineData.data) {
+          return `data:${part.inlineData.mimeType || 'image/jpeg'};base64,${part.inlineData.data}`;
+        }
+        throw new Error("Gambar tidak ditemukan dalam respons API.");
+      } catch (error) {
+        lastError = error;
+        if (i === retries - 1) break;
+        await new Promise(res => setTimeout(res, delays[i]));
+      }
+    }
+    throw lastError;
+  };
+
+  const generateTextWithBackoff = async (payloadData, retries = 3) => {
+    const apiKey = "";
+    const delays = [1000, 2000, 4000];
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+    let lastError = null;
+    for (let i = 0; i < retries; i++) {
+      try {
+        const response = await fetch(url, { 
+          method: 'POST', 
+          headers: { 'Content-Type': 'application/json' }, 
+          body: JSON.stringify(payloadData) 
+        });
+        const result = await response.json();
+        
+        if (!response.ok) {
+           throw new Error(result.error?.message || `HTTP error! status: ${response.status}`);
+        }
+        
+        let text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) {
+           text = text.replace(/```json/g, '').replace(/```/g, '').trim();
+           return JSON.parse(text);
+        }
+        throw new Error("Teks tidak ditemukan dalam respons API.");
+      } catch (error) {
+        lastError = error;
+        if (i === retries - 1) break;
+        await new Promise(res => setTimeout(res, delays[i]));
+      }
+    }
+    throw lastError;
+  };
+
+  const handleGenerateSheet = async () => {
+    const referenceImage = mainPhoto || supportingPhotos.find(p => p !== null);
+    if (!referenceImage) return;
+
+    setIsGeneratingSheet(true); setGeneratedSheetImage(null); setGenerationSheetError(null);
+    setTimeout(() => sheetResultRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
+
+    try {
+      const base64Data = referenceImage.split(',')[1];
+      let aspect = "1:1";
+      if (orientation.includes('9:16')) aspect = "9:16";
+      else if (orientation.includes('16:9')) aspect = "16:9";
+
+      const promptText = `Buat satu gambar product sheet profesional dalam SATU FRAME (single composite image), menggunakan konsep produk referensi ini.
+LAYOUT & KOMPOSISI: Background studio minimalis bersih. Produk utama ditampilkan besar. Tampilkan 3 detail shot kecil di sekelilingnya. Susun seperti katalog e-commerce premium.
+PENCAHAYAAN: Studio lighting, warna akurat tajam, gaya komersial premium.
+ELEMEN: Callout label elegan menjelaskan fitur, rasio gambar ${aspect}.`;
+
+      const payload = {
+        contents: [{
+            role: 'user',
+            parts: [
+                { text: promptText },
+                { inlineData: { mimeType: "image/jpeg", data: base64Data } }
+            ]
+        }],
+        generationConfig: {
+            responseModalities: ['IMAGE'],
+            imageConfig: { aspectRatio: aspect }
+        }
+      };
+      
+      const finalImage = await generateImageWithBackoff(payload);
+      setGeneratedSheetImage(finalImage);
+    } catch (error) { 
+      setGenerationSheetError(error.message || "Terjadi kesalahan saat membuat gambar"); 
+    } finally { 
+      setIsGeneratingSheet(false); 
+    }
+  };
+
+  const handleGenerateModelSheet = async () => {
+    const referenceImage = customMainPhoto || customSupportingPhotos.find(p => p !== null);
+    if (!referenceImage) return;
+
+    setIsGeneratingModel(true); setGeneratedModelImage(null); setGenerationModelError(null);
+    setTimeout(() => modelSheetResultRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
+
+    try {
+      const base64Data = referenceImage.split(',')[1];
+      const promptText = `Character turnaround sheet, single image, realistis sinematik, dengan latar polos netral dan pencahayaan studio merata:
+1. Full body front view, ekspresi netral
+2. Full body 3/4 view
+3. Full body side profile
+4. Close-up wajah
+Berdasarkan referensi gambar wajah ini. Detail: ${modelCustomDetails || 'Sesuai referensi gambar'}. Semua pose menampilkan karakter yang identik, disusun horizontal tanpa border.`;
+
+      const payload = {
+        contents: [{
+            role: 'user',
+            parts: [
+                { text: promptText },
+                { inlineData: { mimeType: "image/jpeg", data: base64Data } }
+            ]
+        }],
+        generationConfig: {
+            responseModalities: ['IMAGE'],
+            imageConfig: { aspectRatio: "16:9" }
+        }
+      };
+      
+      const finalImage = await generateImageWithBackoff(payload);
+      setGeneratedModelImage(finalImage);
+    } catch (error) { 
+      setGenerationModelError(error.message || "Terjadi kesalahan saat membuat gambar model"); 
+    } finally { 
+      setIsGeneratingModel(false); 
+    }
+  };
+
+  const handleGenerateIdea = async () => {
+    setIsGeneratingIdea(true); setParsedIdeas([]); setIdeaError(null);
+    setTimeout(() => ideaResultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+
+    try {
+      const activeRefImage = mainPhoto || supportingPhotos.find(p => p !== null);
+      const base64Data = activeRefImage ? activeRefImage.split(',')[1] : null;
+      
+      const gayaVideoText = videoStyle ? videoStyle : 'Belum dipilih (Tentukan format yang paling menarik)';
+      const instruksiUserText = ideaInput.trim() ? ideaInput : 'Tidak ada instruksi tambahan.';
+      
+      const parts = [];
+      if (base64Data) {
+        parts.push({ inlineData: { mimeType: "image/jpeg", data: base64Data } });
+      }
+      parts.push({ text: "Analisis gambar produk yang dilampirkan (jika ada) dan berikan ide konten." });
+
+      if (parts.length === 1 && !ideaInput.trim()) {
+         throw new Error("Silakan masukkan prompt teks atau unggah foto produk terlebih dahulu di bagian atas.");
+      }
+
+      const systemInstruction = `Kamu adalah content strategist untuk kreator afiliasi/UMKM Indonesia yang membuat ide konten video pendek (TikTok/Instagram/YouTube Shorts) berdasarkan foto produk.
+
+INPUT YANG DIBERIKAN:
+- Foto produk (analisis dulu: jenis produk, warna, kategori, target pasar yang masuk akal)
+- Gaya video terpilih: ${gayaVideoText}
+- Instruksi tambahan dari user (jika ada): ${instruksiUserText}
+
+TUGAS: Baca instruksi user secara teliti. JIKA user meminta jumlah spesifik (contoh: "buatkan 5 topik", "berikan 10 ide"), maka KAMU WAJIB memberikan hasil sejumlah angka tersebut di dalam sebuah Array JSON. Jika user tidak menyebutkan jumlah spesifik, berikan 1 ide konten unggulan.
+
+ATURAN PENYESUAIAN PER GAYA (ikuti sesuai gaya yang dipilih):
+- POV: judul format "POV: ...", sudut pandang personal/relate, produk muncul belakangan sebagai solusi
+- Storytelling personal: alur masalah pribadi → solusi, tone curhat
+- Unboxing: fokus momen buka kemasan & first impression
+- Review jujur: angle "sudah coba X, ini hasilnya" + kelebihan-kekurangan
+- Before-After: fokus transformasi/hasil, minim dialog
+- Tutorial/how-to: langkah pakai produk, angle edukatif
+- Edu-commerce: fakta/edukasi dulu, produk jadi solusi di akhir, bukan hard-sell
+- ASMR: fokus suara tekstur/packaging, TANPA dialog
+- Hook harga/diskon: angle urgensitas & value harga
+
+ATURAN UMUM:
+- Hindari kalimat klise/template basi
+- Bahasa Indonesia santai, natural
+- HANYA kembalikan JSON valid berupa Array of Objects, TANPA teks lain, TANPA markdown code block
+
+FORMAT OUTPUT (JSON Array):
+[
+  {
+    "judul": "string, maks 15 kata",
+    "detail_tambahan": "string, 2-4 kalimat: tone suara, sudut pandang, twist",
+    "gaya_visual": "string, berikan HANYA MAKSIMAL 3 KATA KUNCI utama (contoh: 'Sinematik Gelap', atau 'Vlog Kasual'). Dilarang membuat kalimat panjang."
+  }
+]`;
+
+      const payloadData = {
+        contents: [{ role: "user", parts: parts }],
+        systemInstruction: { parts: [{ text: systemInstruction }] },
+        generationConfig: { responseMimeType: "application/json" }
+      };
+
+      const data = await generateTextWithBackoff(payloadData);
+      setParsedIdeas(Array.isArray(data) ? data : [data]);
+    } catch (error) { setIdeaError(error.message); } finally { setIsGeneratingIdea(false); }
+  };
+
+  const handleSelectIdea = (item) => {
+    setVisualStyle(item.gaya_visual || '');
+    if (item.judul) setMainTopic(item.judul);
+    if (item.detail_tambahan) setOptionalDetail(item.detail_tambahan);
+    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+  };
+
+  const handleDownloadImage = (imgSrc, filename) => {
+    if (!imgSrc) return;
+    const link = document.createElement('a'); link.href = imgSrc; link.download = filename;
+    document.body.appendChild(link); link.click(); document.body.removeChild(link);
+  };
+
+  const handleCopyText = (textKey, textToCopy) => {
+    navigator.clipboard.writeText(textToCopy);
+    setCopiedSection(textKey);
+    setTimeout(() => setCopiedSection(null), 2000);
+  };
+
+  const handleGenerateFullContent = async () => {
+    if (!mainTopic.trim()) {
+      return;
+    }
+
+    setIsGeneratingContent(true);
+    setGeneratedContentResult(null);
+    setContentError(null);
+    setTimeout(() => previewResultRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
+
+    try {
+      const activeRefImage = mainPhoto || supportingPhotos.find(p => p !== null);
+      const base64Data = activeRefImage ? activeRefImage.split(',')[1] : null;
+
+      const parts = [];
+      if (base64Data) {
+        parts.push({ inlineData: { mimeType: "image/jpeg", data: base64Data } });
+      }
+
+      const promptText = `Buat variasi konten video afiliasi lengkap berdasarkan konfigurasi berikut:
+- Topik Utama / Judul: "${mainTopic}"
+- Gaya Video: "${videoStyle || 'Umum/Dinamis'}"
+- Detail Tambahan: "${optionalDetail || 'Tidak ada'}"
+- Gaya Visual: "${visualStyle || 'Sinematik/Menarik'}"
+- Orientasi: "${orientation}"
+- Format Audio: "${voiceFormat}"
+
+TUGAS: 
+1. Hasilkan 3 opsi judul menarik KHUSUS untuk masing-masing platform: YouTube, TikTok, Instagram, dan Facebook. (WAJIB pakai emoji yang natural).
+2. Buatkan 1 Deskripsi / Caption untuk masing-masing platform menggunakan master prompt.
+3. Buatkan 1 Pin Komentar (Pinned Comment) untuk masing-masing platform menggunakan master prompt.`;
+
+      parts.push({ text: promptText });
+
+      const systemInstruction = `Kamu adalah AI Senior Content Producer dan Copywriter profesional untuk kreator Indonesia. 
+Buat variasi judul konten, deskripsi/caption, dan pin komentar. WAJIB sertakan emoji (emoticon) yang relevan dan natural pada semua teks yang dihasilkan (judul, deskripsi, pin komentar).
+
+HANYA kembalikan JSON valid, TANPA teks tambahan, TANPA markdown code block (\`\`\`json ... \`\`\`).
+
+FORMAT STRUKTUR JSON:
+{
+  "judul_youtube": ["string", "string", "string"],
+  "deskripsi_youtube": "string",
+  "pin_youtube": "string",
+  "judul_tiktok": ["string", "string", "string"],
+  "deskripsi_tiktok": "string",
+  "pin_tiktok": "string",
+  "judul_instagram": ["string", "string", "string"],
+  "deskripsi_instagram": "string",
+  "pin_instagram": "string",
+  "judul_facebook": ["string", "string", "string"],
+  "deskripsi_facebook": "string",
+  "pin_facebook": "string"
+}`;
+
+      const payloadData = {
+        contents: [{ role: "user", parts: parts }],
+        systemInstruction: { parts: [{ text: systemInstruction }] },
+        generationConfig: { responseMimeType: "application/json" }
+      };
+
+      const data = await generateTextWithBackoff(payloadData);
+      setGeneratedContentResult(data);
+    } catch (error) {
+      setContentError(error.message || "Gagal membuat variasi konten.");
+    } finally {
+      setIsGeneratingContent(false);
+    }
+  };
+
+  const renderUploadBox = (title, desc, currentImage, targetKey, onRemoveBox) => (
+    <div className={targetKey !== 'main' ? "mt-6 pt-6 border-t border-gray-800/60 relative animate-in fade-in slide-in-from-top-4 duration-300" : "relative"}>
+      <div className="flex justify-between items-center mb-3">
+        <h3 className={`text-sm font-bold flex items-center gap-2 uppercase tracking-wider ${targetKey === 'main' ? 'text-blue-400' : 'text-gray-300'}`}>
+          <ImageIcon className="w-4 h-4" /> {title}
+        </h3>
+        {targetKey !== 'main' && (
+          <button onClick={(e) => { e.stopPropagation(); onRemoveBox(); }} className="text-gray-500 hover:text-red-500 hover:bg-red-500/10 p-1.5 rounded-lg transition-colors group flex items-center justify-center" title="Hapus kotak ini">
+            <X className="w-5 h-5 group-hover:scale-110 transition-transform" />
+          </button>
+        )}
+      </div>
+      {desc && <p className="text-gray-400 text-sm mb-5 leading-relaxed">{desc}</p>}
+      
+      <div onClick={() => { if (!currentImage) { setActiveTarget(targetKey); fileInputRef.current.click(); } }} className={`border-2 border-dashed rounded-xl overflow-hidden flex flex-col items-center justify-center transition-all group/upload relative ${currentImage ? 'border-yellow-500/50 bg-[#0a0b0f] p-2' : 'border-gray-700 hover:border-gray-500 bg-[#0d0f14] p-10 cursor-pointer'}`}>
+        {currentImage ? (
+          <div className="relative w-full rounded-lg overflow-hidden group/img">
+            <img src={currentImage} alt={title} className="w-full max-h-[300px] object-contain bg-black/50" />
+            <div className="absolute inset-0 bg-black/60 opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center gap-3 backdrop-blur-sm">
+              <button onClick={(e) => { e.stopPropagation(); setActiveTarget(targetKey); fileInputRef.current.click(); }} className="bg-yellow-500 text-black px-4 py-2 rounded-lg font-bold text-sm flex items-center gap-2 hover:bg-yellow-400 shadow-lg"><UploadCloud className="w-4 h-4" /> Ganti</button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="bg-gray-800 p-4 rounded-full mb-3 group-hover/upload:scale-110 transition-transform"><UploadCloud className="w-7 h-7 text-gray-300" /></div>
+            <p className="text-white font-bold mb-1 text-center">Klik untuk Unggah {targetKey === 'main' ? 'Foto Produk' : 'Foto Pendukung'}</p>
+            <p className="text-gray-500 text-xs">JPG, PNG (Maks 5MB)</p>
+          </>
+        )}
+      </div>
+    </div>
+  );
+
+  const renderCustomUploadBox = (title, desc, currentImage, targetKey, onRemoveBox) => (
+    <div className="mt-6 pt-6 border-t border-gray-800/60 relative animate-in fade-in slide-in-from-top-4 duration-300">
+      <div className="flex justify-between items-center mb-3">
+        <h3 className={`text-sm font-bold flex items-center gap-2 uppercase tracking-wider ${targetKey === 'main' ? 'text-indigo-400' : 'text-gray-300'}`}><ImageIcon className="w-4 h-4" /> {title}</h3>
+        <button onClick={(e) => { e.stopPropagation(); onRemoveBox(); }} className="text-gray-500 hover:text-red-500 hover:bg-red-500/10 p-1.5 rounded-lg transition-colors group flex items-center justify-center" title="Hapus foto"><X className="w-5 h-5 group-hover:scale-110 transition-transform" /></button>
+      </div>
+      {desc && <p className="text-gray-400 text-sm mb-5 leading-relaxed">{desc}</p>}
+      
+      <div onClick={() => { if (!currentImage) { setCustomActiveTarget(targetKey); customFileInputRef.current.click(); } }} className={`border-2 border-dashed rounded-xl overflow-hidden flex flex-col items-center justify-center transition-all group/upload relative ${currentImage ? 'border-indigo-500/50 bg-[#0a0b0f] p-2' : 'border-gray-700 hover:border-gray-500 bg-[#0d0f14] p-10 cursor-pointer'}`}>
+        {currentImage ? (
+          <div className="relative w-full rounded-lg overflow-hidden group/img">
+            <img src={currentImage} alt={title} className="w-full max-h-[300px] object-contain bg-black/50" />
+            <div className="absolute top-2 right-2 z-20">
+              <button onClick={(e) => { e.stopPropagation(); onRemoveBox(); }} className="bg-black/80 text-white hover:bg-red-600 p-1.5 rounded-full transition-colors shadow-lg"><X className="w-4 h-4" /></button>
+            </div>
+            <div className="absolute inset-0 bg-black/60 opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center gap-3 backdrop-blur-sm">
+              <button onClick={(e) => { e.stopPropagation(); setCustomActiveTarget(targetKey); customFileInputRef.current.click(); }} className="bg-indigo-500 text-white px-4 py-2 rounded-lg font-bold text-sm flex items-center gap-2 hover:bg-indigo-400 shadow-lg"><UploadCloud className="w-4 h-4" /> Ganti</button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="bg-gray-800 p-4 rounded-full mb-3 group-hover/upload:scale-110 transition-transform"><UploadCloud className="w-7 h-7 text-gray-300" /></div>
+            <p className="text-white font-bold mb-1 text-center">Klik untuk Unggah {targetKey === 'main' ? 'Foto Model' : 'Foto Pendukung Model'}</p>
+            <p className="text-gray-500 text-xs">JPG, PNG (Maks 5MB)</p>
+          </>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-[#0b0c10] text-gray-300 font-sans selection:bg-yellow-500/30 pb-20 overflow-x-hidden">
+      {isCropping && rawImage && (
+        <ImageCropper 
+          rawImage={rawImage} 
+          onSave={handleSaveCroppedImage} 
+          onCancel={() => { setIsCropping(false); setRawImage(null); }} 
+        />
+      )}
+
+      {/* Decorative Blur Backgrounds */}
+      <div className="fixed top-0 left-1/2 -translate-x-1/2 w-[800px] h-[500px] bg-blue-900/10 rounded-full blur-[120px] pointer-events-none"></div>
+      <div className="fixed top-40 left-1/2 -translate-x-1/2 w-[600px] h-[400px] bg-yellow-600/5 rounded-full blur-[100px] pointer-events-none"></div>
+
+      <div className="max-w-3xl mx-auto px-4 pt-8 relative z-20 mb-10">
+        
+        {/* User Info Bar */}
+        <div className="flex flex-wrap justify-between items-center gap-3 mb-8 bg-[#15171e]/80 backdrop-blur-md border border-gray-800/80 rounded-2xl px-5 py-3">
+           <div className="flex items-center gap-2 text-sm">
+              <div className="w-2.5 h-2.5 bg-green-500 rounded-full animate-pulse"></div>
+              <span className="text-gray-400">Masuk sebagai: <b className="text-white">{userEmail}</b></span>
+              {userRole === 'admin' && <span className="bg-yellow-500/20 text-yellow-400 text-xs font-bold px-2 py-0.5 rounded-full border border-yellow-500/30">ADMIN</span>}
+           </div>
+           
+           <div className="flex items-center gap-2">
+              <button onClick={onLogout} className="flex items-center gap-1.5 text-xs font-bold text-red-400 hover:text-red-300 bg-red-500/10 hover:bg-red-500/20 px-3 py-1.5 rounded-xl transition-colors">
+                 <LogOut className="w-3.5 h-3.5" /> KELUAR
+              </button>
+           </div>
+        </div>
+
+        <div className="text-center mb-10">
+          <h1 className="text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-yellow-600 tracking-tight mb-2">SIMPEL AI</h1>
+          <p className="text-gray-400 text-sm tracking-[0.3em] font-semibold mb-10">BY JELAJAH DIMENSI</p>
+          <h2 className="text-3xl md:text-4xl font-bold text-white leading-tight mb-6 flex items-center justify-center gap-3">BIKIN KONTEN LEBIH <br className="md:hidden" /> MUDAH <Rocket className="w-8 h-8 text-red-400" /></h2>
+          <p className="text-gray-400 text-base md:text-lg leading-relaxed mx-auto mb-10">Buat variasi konten multi-platform secara otomatis berdasarkan produk dan gaya video Anda.</p>
+          
+          <div className="bg-[#15171e] border border-gray-800/60 rounded-2xl p-5 md:p-6 shadow-xl flex flex-col gap-4">
+            <div className="flex items-center text-sm font-semibold text-gray-400 gap-2 mb-2"><Settings2 className="w-5 h-5 text-yellow-500" /><span>TAMPILAN SISTEM:</span></div>
+            <div className="flex flex-wrap gap-3 justify-center md:justify-start">
+              <button onClick={() => setSystemView('hp')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg font-medium transition-all duration-200 ${systemView === 'hp' ? 'bg-yellow-500 text-black shadow-[0_0_15px_rgba(234,179,8,0.3)] scale-105' : 'hover:bg-gray-800 text-gray-400'}`}><Smartphone className="w-4 h-4" /> HANDPHONE</button>
+              <button onClick={() => setSystemView('tablet')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg font-medium transition-all duration-200 ${systemView === 'tablet' ? 'bg-yellow-500 text-black shadow-[0_0_15px_rgba(234,179,8,0.3)] scale-105' : 'hover:bg-gray-800 text-gray-400'}`}><Tablet className="w-4 h-4" /> TABLET</button>
+              <button onClick={() => setSystemView('pc')} className={`flex items-center gap-2 px-4 py-2.5 rounded-lg font-medium transition-all duration-200 ${systemView === 'pc' ? 'bg-yellow-500 text-black shadow-[0_0_15px_rgba(234,179,8,0.3)] scale-105' : 'hover:bg-gray-800 text-gray-400'}`}><Monitor className="w-4 h-4" /> PC / LAPTOP</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className={`mx-auto px-4 relative z-10 transition-all duration-500 ease-in-out ${getContainerWidth()}`}>
+        <div className={`transition-all duration-500 ${systemView === 'hp' ? 'border-[8px] border-gray-900 rounded-[2.5rem] bg-[#0b0c10] p-4 shadow-2xl' : ''}`}>
+          {systemView === 'hp' && <div className="w-full flex justify-center mb-6"><div className="w-20 h-1.5 bg-gray-800 rounded-full mt-1"></div></div>}
+
+          {/* SECTION 1: PHOTO UPLOAD */}
+          <div className="space-y-6 mb-8">
+            <div className="bg-[#15171e] border border-gray-800/60 rounded-2xl p-5 md:p-6 shadow-xl transition-colors">
+              <input type="file" ref={fileInputRef} onChange={handleFileChange} accept="image/*" className="hidden" />
+
+              {renderUploadBox("FOTO PRODUK UTAMA (OPSIONAL)", "Unggah foto produk utama Anda untuk dianalisis dan disertakan dalam konteks pembuatan judul.", mainPhoto, 'main', () => setMainPhoto(null))}
+
+              {supportingPhotos.map((photo, index) => (
+                <React.Fragment key={index}>
+                  {renderUploadBox(`FOTO PENDUKUNG ${index + 1}`, null, photo, index, () => { const newArr = [...supportingPhotos]; newArr.splice(index, 1); setSupportingPhotos(newArr); })}
+                </React.Fragment>
+              ))}
+
+              {(supportingPhotos.length > 0 || mainPhoto) && (
+                <button 
+                  onClick={handleGenerateSheet} disabled={isGeneratingSheet}
+                  className="w-full mt-6 py-4 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-400 hover:to-amber-400 text-white font-bold rounded-xl flex items-center justify-center gap-2 transition-all shadow-[0_0_20px_rgba(249,115,22,0.3)] disabled:opacity-50 disabled:cursor-not-allowed group relative overflow-hidden"
+                >
+                  <div className="absolute inset-0 bg-white/20 -translate-x-full group-hover:translate-x-full duration-1000 transition-transform"></div>
+                  {isGeneratingSheet ? <><Loader2 className="w-5 h-5 animate-spin relative z-10" /> <span className="relative z-10">AI SEDANG MEMPROSES...</span></> : <><FileText className="w-5 h-5 relative z-10" /> <span className="relative z-10">BUAT SHEET PRODUK AI</span></>}
+                </button>
+              )}
+
+              <div ref={sheetResultRef} className="scroll-mt-24">
+                {(isGeneratingSheet || generationSheetError || generatedSheetImage) && (
+                  <div className="mt-6 p-5 bg-[#0a0b0f] rounded-xl border border-gray-800 overflow-hidden animate-in fade-in duration-300">
+                    {isGeneratingSheet ? (
+                      <div className="flex flex-col items-center justify-center p-6 text-center"><Loader2 className="w-10 h-10 text-orange-500 animate-spin mb-4" /><h4 className="text-white font-bold mb-2">Memproses Gambar AI...</h4><p className="text-gray-500 text-sm">Mengirim referensi produk dan membangun layout sheet. Ini dapat memakan waktu beberapa detik.</p></div>
+                    ) : generationSheetError ? (
+                      <div className="flex flex-col items-center justify-center p-6 text-center text-red-400"><AlertCircle className="w-10 h-10 mb-4 opacity-50" /><h4 className="font-bold mb-2">Gagal Menghasilkan Gambar</h4><p className="text-sm opacity-80">{generationSheetError}</p></div>
+                    ) : generatedSheetImage ? (
+                      <div className="flex flex-col items-center">
+                        <div className="bg-orange-500/10 w-full px-4 py-3 border-b border-orange-500/20 flex justify-between items-center mb-4 rounded-t-lg"><span className="text-orange-500 font-bold text-xs tracking-widest flex items-center gap-2"><Check className="w-4 h-4" /> SHEET PRODUK SELESAI</span></div>
+                        <img src={generatedSheetImage} alt="Product Sheet" className="max-h-[400px] w-auto object-contain rounded-lg border border-gray-700 shadow-2xl mb-6" />
+                        <button onClick={() => handleDownloadImage(generatedSheetImage, 'Product_Sheet_AI.jpg')} className="w-full bg-yellow-500 hover:bg-yellow-400 text-black font-bold px-8 py-3.5 rounded-xl flex items-center justify-center gap-3 transition-transform hover:scale-105 active:scale-95 shadow-[0_0_20px_rgba(234,179,8,0.3)]"><Download className="w-5 h-5" /> DOWNLOAD HASIL GAMBAR (.JPG)</button>
+                      </div>
+                    ) : null}
+                  </div>
+                )}
+              </div>
+
+              {supportingPhotos.length < 5 && (
+                <button 
+                  onClick={() => setSupportingPhotos([...supportingPhotos, null])} 
+                  className="w-full mt-6 py-3 border-2 border-dashed border-gray-700 bg-transparent hover:bg-gray-800 hover:border-gray-500 text-gray-400 hover:text-white font-medium rounded-xl flex items-center justify-center gap-2 transition-all"
+                >
+                  <Plus className="w-5 h-5" /> TAMBAH FOTO PENDUKUNG ({supportingPhotos.length}/5)
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* SECTION 1.5: MODEL SELECTION BUTTONS */}
+          <div className="bg-[#15171e] border border-gray-800/60 rounded-2xl p-5 md:p-6 shadow-xl mb-8">
+            <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-3">PILIH MODEL PEMBUATAN:</h3>
+            <div className="grid grid-cols-2 gap-3 mb-6">
+              <button 
+                onClick={() => setModelType('ai')}
+                className={`py-3 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all ${modelType === 'ai' ? 'bg-blue-600 text-white shadow-[0_0_15px_rgba(37,99,235,0.4)] border border-blue-400' : 'bg-[#0d0f14] text-gray-400 border border-gray-800 hover:bg-gray-800'}`}
+              >
+                <Cpu className="w-4 h-4" /> MODEL AI (PROMPT)
+              </button>
+              <button 
+                onClick={() => setModelType('sendiri')}
+                className={`py-3 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all ${modelType === 'sendiri' ? 'bg-indigo-600 text-white shadow-[0_0_15px_rgba(79,70,229,0.4)] border border-indigo-400' : 'bg-[#0d0f14] text-gray-400 border border-gray-800 hover:bg-gray-800'}`}
+              >
+                <UserCheck className="w-4 h-4" /> MODEL SENDIRI (FOTO)
+              </button>
+            </div>
+
+            {modelType === 'sendiri' && (
+              <div className="pt-4 border-t border-gray-800 animate-in fade-in slide-in-from-top-4 duration-300">
+                <input type="file" ref={customFileInputRef} onChange={handleCustomFileChange} accept="image/*" className="hidden" />
+                
+                {customMainPhoto ? (
+                  renderCustomUploadBox("FOTO MODEL UTAMA", null, customMainPhoto, 'main', () => setCustomMainPhoto(null))
+                ) : (
+                  <div className="relative">
+                    <div className="flex justify-between items-center mb-3">
+                      <h3 className="text-sm font-bold flex items-center gap-2 uppercase tracking-wider text-indigo-400"><ImageIcon className="w-4 h-4" /> FOTO MODEL UTAMA</h3>
+                    </div>
+                    <p className="text-gray-400 text-sm mb-5 leading-relaxed">Unggah foto model utama untuk disertakan.</p>
+                    <div onClick={() => { setCustomActiveTarget('main'); customFileInputRef.current.click(); }} className="border-2 border-dashed rounded-xl overflow-hidden flex flex-col items-center justify-center transition-all group/upload border-gray-700 hover:border-gray-500 bg-[#0d0f14] p-10 cursor-pointer">
+                      <div className="bg-gray-800 p-4 rounded-full mb-3 group-hover/upload:scale-110 transition-transform"><UploadCloud className="w-7 h-7 text-gray-300" /></div>
+                      <p className="text-white font-bold mb-1 text-center">Klik untuk Unggah Foto Model</p>
+                      <p className="text-gray-500 text-xs">JPG, PNG (Maks 5MB)</p>
+                    </div>
+                  </div>
+                )}
+
+                {customSupportingPhotos.map((photo, index) => (
+                  <React.Fragment key={index}>
+                    {renderCustomUploadBox(`FOTO PENDUKUNG MODEL ${index + 1}`, null, photo, index, () => { const newArr = [...customSupportingPhotos]; newArr.splice(index, 1); setCustomSupportingPhotos(newArr); })}
+                  </React.Fragment>
+                ))}
+
+                {customSupportingPhotos.length < 3 && (
+                  <button 
+                    onClick={() => setCustomSupportingPhotos([...customSupportingPhotos, null])} 
+                    className="w-full mt-4 py-3 border-2 border-dashed border-gray-700 bg-transparent hover:bg-gray-800 text-gray-400 hover:text-white font-medium rounded-xl flex items-center justify-center gap-2 text-xs transition-all"
+                  >
+                    <Plus className="w-4 h-4" /> TAMBAH FOTO PENDUKUNG MODEL ({customSupportingPhotos.length}/3)
+                  </button>
+                )}
+
+                {(customSupportingPhotos.length > 0 || customMainPhoto) && (
+                  <div className="mt-6 pt-4 border-t border-gray-800">
+                    <label className="block text-xs font-bold text-gray-400 mb-2 uppercase tracking-wider">DETAIL TAMBAHAN KARAKTER / MODEL (OPSIONAL)</label>
+                    <textarea 
+                      value={modelCustomDetails} 
+                      onChange={(e) => setModelCustomDetails(e.target.value)}
+                      placeholder="Contoh: Nama karakter: Rina, Peran: Host afiliasi..."
+                      className="w-full bg-[#0a0b0f] border border-gray-700 rounded-xl p-3 text-white placeholder-gray-600 focus:outline-none focus:border-indigo-500 transition-colors resize-none h-20 text-sm mb-4"
+                    />
+
+                    <button 
+                      onClick={handleGenerateModelSheet} disabled={isGeneratingModel}
+                      className="w-full py-4 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 text-white font-bold rounded-xl flex items-center justify-center gap-2 transition-all shadow-[0_0_20px_rgba(99,102,241,0.3)] disabled:opacity-50 disabled:cursor-not-allowed group relative overflow-hidden"
+                    >
+                      <div className="absolute inset-0 bg-white/20 -translate-x-full group-hover:translate-x-full duration-1000 transition-transform"></div>
+                      {isGeneratingModel ? <><Loader2 className="w-5 h-5 animate-spin relative z-10" /> <span className="relative z-10">AI SEDANG MEMPROSES...</span></> : <><FileText className="w-5 h-5 relative z-10" /> <span className="relative z-10">BUAT SHEET MODEL AI</span></>}
+                    </button>
+
+                    <div ref={modelSheetResultRef} className="scroll-mt-24">
+                      {(isGeneratingModel || generationModelError || generatedModelImage) && (
+                        <div className="mt-6 p-5 bg-[#0a0b0f] rounded-xl border border-gray-800 overflow-hidden animate-in fade-in duration-300">
+                          {isGeneratingModel ? (
+                            <div className="flex flex-col items-center justify-center p-6 text-center"><Loader2 className="w-10 h-10 text-indigo-500 animate-spin mb-4" /><h4 className="text-white font-bold mb-2">Memproses Gambar Model Sheet...</h4></div>
+                          ) : generationModelError ? (
+                            <div className="flex flex-col items-center justify-center p-6 text-center text-red-400"><AlertCircle className="w-10 h-10 mb-4 opacity-50" /><h4 className="font-bold mb-2">Gagal Menghasilkan Gambar</h4><p className="text-sm opacity-80">{generationModelError}</p></div>
+                          ) : generatedModelImage ? (
+                            <div className="flex flex-col items-center">
+                              <div className="bg-indigo-500/10 w-full px-4 py-3 border-b border-indigo-500/20 flex justify-between items-center mb-4 rounded-t-lg"><span className="text-indigo-400 font-bold text-xs tracking-widest flex items-center gap-2"><Check className="w-4 h-4" /> SHEET MODEL SELESAI</span></div>
+                              <img src={generatedModelImage} alt="Model Sheet" className="max-h-[400px] w-auto object-contain rounded-lg border border-gray-700 shadow-2xl mb-6" />
+                              <button onClick={() => handleDownloadImage(generatedModelImage, 'Model_Sheet_AI.jpg')} className="w-full bg-yellow-500 hover:bg-yellow-400 text-black font-bold px-8 py-3.5 rounded-xl flex items-center justify-center gap-3 transition-transform hover:scale-105 active:scale-95 shadow-[0_0_20px_rgba(234,179,8,0.3)]"><Download className="w-5 h-5" /> DOWNLOAD HASIL GAMBAR (.JPG)</button>
+                            </div>
+                          ) : null}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* VIDEO STYLE MENU ACCORDION */}
+          <div className="bg-[#15171e] border border-gray-800/60 rounded-2xl shadow-xl mb-4 overflow-hidden">
+             <button 
+               onClick={() => setShowVideoStyleMenu(!showVideoStyleMenu)}
+               className="w-full p-5 flex items-center justify-between text-left hover:bg-gray-800/50 transition-colors"
+             >
+                <div className="flex items-center gap-3">
+                  <Video className="w-6 h-6 text-indigo-400" />
+                  <div>
+                    <h2 className="text-lg font-bold text-white leading-tight">PILIH GAYA VIDEO</h2>
+                    <p className="text-gray-400 text-xs mt-0.5">{videoStyle ? `Terpilih: ${videoStyle}` : 'Tentukan format penceritaan konten Anda'}</p>
+                  </div>
+                </div>
+                {showVideoStyleMenu ? <ChevronUp className="w-5 h-5 text-gray-500" /> : <ChevronDown className="w-5 h-5 text-gray-500" />}
+             </button>
+             
+             {showVideoStyleMenu && (
+               <div className="p-5 border-t border-gray-800 bg-[#0d0f14] animate-in slide-in-from-top-2 duration-300">
+                  <div className="flex flex-wrap gap-2 mb-4">
+                    {daftarGayaVideo.map(gaya => (
+                       <button 
+                         key={gaya}
+                         onClick={() => { setVideoStyle(gaya); setShowVideoStyleMenu(false); }}
+                         className={`px-4 py-2 text-sm font-semibold rounded-full border transition-all ${videoStyle === gaya ? 'bg-indigo-600 border-indigo-400 text-white shadow-lg scale-105' : 'bg-[#15171e] border-gray-700 text-gray-300 hover:border-gray-500 hover:text-white'}`}
+                       >
+                         {gaya}
+                       </button>
+                    ))}
+                  </div>
+                  <input 
+                    type="text" value={videoStyle} onChange={(e) => setVideoStyle(e.target.value)}
+                    placeholder="Atau ketik gaya kustom Anda sendiri..."
+                    className="w-full bg-[#15171e] border border-gray-700 rounded-xl p-3 text-white placeholder-gray-600 focus:outline-none focus:border-indigo-500 transition-colors text-sm"
+                  />
+               </div>
+             )}
+          </div>
+
+          {/* SECTION 2: BRAINSTORM IDEAS (AI TEXT) */}
+          <div className="bg-[#15171e] border border-gray-800/60 rounded-2xl p-5 md:p-6 shadow-xl mb-8 relative overflow-hidden">
+            <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-bl-full blur-2xl"></div>
+            
+            <h2 className="text-xl font-bold text-white mb-2 flex items-center gap-2">
+              <Sparkles className="w-6 h-6 text-blue-400" /> BRAINSTORM IDE KONTEN
+            </h2>
+            <p className="text-gray-400 text-sm mb-5">
+              Gunakan foto <b>produk</b> di atas dan tambahkan instruksi untuk menghasilkan ide konten kreatif berdasarkan gaya video Anda:
+            </p>
+
+            <div className="flex flex-col gap-3">
+              <textarea 
+                value={ideaInput} 
+                onChange={(e) => setIdeaInput(e.target.value)}
+                placeholder="Contoh: Buat 5 topik video TikTok untuk jualan sepatu lari..."
+                className="w-full bg-[#0a0b0f] border border-gray-700 rounded-xl p-4 text-white placeholder-gray-600 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all resize-none h-24"
+              />
+              <button 
+                onClick={handleGenerateIdea} 
+                disabled={isGeneratingIdea || (!ideaInput.trim() && !mainPhoto && supportingPhotos.length === 0)}
+                className="self-end px-6 py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl flex items-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_0_15px_rgba(37,99,235,0.3)]"
+              >
+                {isGeneratingIdea ? <><Loader2 className="w-5 h-5 animate-spin" /> MENCARI IDE...</> : <><Lightbulb className="w-5 h-5" /> GENERATE IDE</>}
+              </button>
+            </div>
+
+            <div ref={ideaResultRef} className="scroll-mt-24 mt-4">
+              {ideaError && (
+                 <div className="mt-4 p-4 bg-red-900/20 border border-red-500/30 rounded-xl text-red-400 text-sm flex items-center gap-3">
+                    <AlertCircle className="w-5 h-5 flex-shrink-0" /> Error: {ideaError}
+                 </div>
+              )}
+              
+              {parsedIdeas.length > 0 && (
+                <div className="mt-6 space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                  <p className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-2">PILIH IDE MENARIK:</p>
+                  {parsedIdeas.map((idea, idx) => (
+                    <div key={idx} className="p-4 bg-[#0d0f14] border border-gray-700 hover:border-blue-500/50 rounded-xl cursor-pointer transition-all hover:-translate-y-1 group" onClick={() => handleSelectIdea(idea)}>
+                       <h4 className="text-white font-bold text-lg mb-2 group-hover:text-blue-400 transition-colors">{idea.judul}</h4>
+                       <div className="space-y-2 text-sm">
+                          <p><span className="text-gray-500 font-medium">Detail/Eksekusi:</span> <span className="text-gray-300 leading-relaxed block mt-1">{idea.detail_tambahan}</span></p>
+                          <p><span className="text-gray-500 font-medium">Gaya Visual:</span> <span className="text-blue-300/80 ml-2 font-semibold bg-blue-900/30 px-2 py-0.5 rounded">{idea.gaya_visual}</span></p>
+                       </div>
+                       <button className="mt-4 w-full py-2 bg-blue-500/10 text-blue-400 hover:bg-blue-500 hover:text-white rounded-lg text-sm font-bold transition-colors">
+                         GUNAKAN IDE INI
+                       </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* SECTION 3: FORM KONFIGURASI KONTEN */}
+          <div className="bg-[#15171e] border border-gray-800/60 rounded-2xl p-5 md:p-6 shadow-xl mb-8">
+            <h2 className="text-xl font-bold text-white mb-6 flex items-center gap-2 border-b border-gray-800 pb-4">
+              <LayoutTemplate className="w-6 h-6 text-green-400" /> DETAIL & KONFIGURASI
+            </h2>
+            
+            <div className="space-y-5">
+              <div>
+                <label className="block text-sm font-bold text-gray-400 mb-2">TOPIK UTAMA / JUDUL</label>
+                <input 
+                  type="text" value={mainTopic} onChange={(e) => setMainTopic(e.target.value)}
+                  placeholder="Misal: Review Jujur Sepatu X setelah 1 Bulan..."
+                  className="w-full bg-[#0a0b0f] border border-gray-700 rounded-xl p-3.5 text-white placeholder-gray-600 focus:outline-none focus:border-green-500 transition-colors"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-bold text-gray-400 mb-2">DETAIL TAMBAHAN (OPSIONAL)</label>
+                <textarea 
+                  value={optionalDetail} onChange={(e) => setOptionalDetail(e.target.value)}
+                  placeholder="Masukkan instruksi khusus, tone suara, sudut pandang..."
+                  className="w-full bg-[#0a0b0f] border border-gray-700 rounded-xl p-3.5 text-white placeholder-gray-600 focus:outline-none focus:border-green-500 transition-colors min-h-[100px]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-bold text-gray-400 mb-2 flex items-center gap-2">
+                  <Palette className="w-4 h-4 text-purple-400" /> GAYA VISUAL (OPSIONAL)
+                </label>
+                <input 
+                  type="text" value={visualStyle} onChange={(e) => setVisualStyle(e.target.value)}
+                  placeholder="Misal: Sinematik gelap, Vlog kasual, Animasi 3D..."
+                  className="w-full bg-[#0a0b0f] border border-gray-700 rounded-xl p-3.5 text-white placeholder-gray-600 focus:outline-none focus:border-purple-500 transition-colors"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-4 border-t border-gray-800">
+                <div>
+                  <label className="block text-xs font-bold text-gray-500 mb-2 uppercase tracking-wider">Format Orientasi</label>
+                  <div className="flex gap-2">
+                    <button 
+                      onClick={() => setOrientation('Handphone (9:16) - TikTok/Reels')}
+                      className={`flex-1 py-2.5 px-1 rounded-lg text-[10px] sm:text-xs font-bold transition-all flex flex-col items-center justify-center gap-1 ${orientation.includes('9:16') ? 'bg-purple-600 text-white shadow-lg border border-purple-400' : 'bg-[#0d0f14] border border-gray-700 text-gray-400 hover:bg-gray-800 hover:text-white'}`}
+                    >
+                      <Smartphone className="w-4 h-4" /> 9:16 (HP)
+                    </button>
+                    <button 
+                      onClick={() => setOrientation('Desktop (16:9) - YouTube')}
+                      className={`flex-1 py-2.5 px-1 rounded-lg text-[10px] sm:text-xs font-bold transition-all flex flex-col items-center justify-center gap-1 ${orientation.includes('16:9') ? 'bg-blue-600 text-white shadow-lg border border-blue-400' : 'bg-[#0d0f14] border border-gray-700 text-gray-400 hover:bg-gray-800 hover:text-white'}`}
+                    >
+                      <Monitor className="w-4 h-4" /> 16:9 (PC)
+                    </button>
+                    <button 
+                      onClick={() => setOrientation('Square (1:1) - Instagram Feed')}
+                      className={`flex-1 py-2.5 px-1 rounded-lg text-[10px] sm:text-xs font-bold transition-all flex flex-col items-center justify-center gap-1 ${orientation.includes('1:1') ? 'bg-pink-600 text-white shadow-lg border border-pink-400' : 'bg-[#0d0f14] border border-gray-700 text-gray-400 hover:bg-gray-800 hover:text-white'}`}
+                    >
+                      <LayoutTemplate className="w-4 h-4" /> 1:1 (Feed)
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-500 mb-2 uppercase tracking-wider">Format Audio</label>
+                  <div className="flex gap-2">
+                    <button 
+                      onClick={() => setVoiceFormat('narasi')}
+                      className={`flex-1 py-2.5 px-1 rounded-lg text-[10px] sm:text-xs font-bold transition-all flex flex-col items-center justify-center gap-1 ${voiceFormat === 'narasi' ? 'bg-orange-600 text-white shadow-lg border border-orange-400' : 'bg-[#0d0f14] border border-gray-700 text-gray-400 hover:bg-gray-800 hover:text-white'}`}
+                    >
+                      <Mic className="w-4 h-4" /> Narasi (VO)
+                    </button>
+                    <button 
+                      onClick={() => setVoiceFormat('dialog')}
+                      className={`flex-1 py-2.5 px-1 rounded-lg text-[10px] sm:text-xs font-bold transition-all flex flex-col items-center justify-center gap-1 ${voiceFormat === 'dialog' ? 'bg-emerald-600 text-white shadow-lg border border-emerald-400' : 'bg-[#0d0f14] border border-gray-700 text-gray-400 hover:bg-gray-800 hover:text-white'}`}
+                    >
+                      <MessageSquare className="w-4 h-4" /> Dialog
+                    </button>
+                    <button 
+                      onClick={() => setVoiceFormat('musik')}
+                      className={`flex-1 py-2.5 px-1 rounded-lg text-[10px] sm:text-xs font-bold transition-all flex flex-col items-center justify-center gap-1 ${voiceFormat === 'musik' ? 'bg-cyan-600 text-white shadow-lg border border-cyan-400' : 'bg-[#0d0f14] border border-gray-700 text-gray-400 hover:bg-gray-800 hover:text-white'}`}
+                    >
+                      <Music className="w-4 h-4" /> Musik Saja
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* DUAL ACTION BUTTONS */}
+          <div className="flex flex-col md:flex-row gap-4 mb-8">
+            <button 
+              className="flex-1 py-4 sm:py-5 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-400 hover:to-emerald-500 text-white font-extrabold text-[14px] sm:text-lg rounded-2xl flex items-center justify-center gap-2 sm:gap-3 transition-all shadow-[0_0_30px_rgba(16,185,129,0.3)] hover:shadow-[0_0_40px_rgba(16,185,129,0.5)] hover:-translate-y-1 disabled:opacity-50"
+              onClick={handleGenerateFullContent}
+              disabled={isGeneratingContent || !mainTopic.trim()}
+            >
+              {isGeneratingContent ? <><Loader2 className="w-5 h-5 sm:w-7 sm:h-7 animate-spin" /> MENYUSUN...</> : <><PlaySquare className="w-5 h-5 sm:w-7 sm:h-7" /> GENERATE AFILIATE</>}
+            </button>
+
+            <button 
+              className="flex-1 py-4 sm:py-5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-extrabold text-[14px] sm:text-lg rounded-2xl flex items-center justify-center gap-2 sm:gap-3 transition-all shadow-[0_0_30px_rgba(59,130,246,0.3)] hover:shadow-[0_0_40px_rgba(59,130,246,0.5)] hover:-translate-y-1"
+              onClick={() => { console.log('Tombol Generate Konten Ditekan'); }}
+            >
+              <Video className="w-5 h-5 sm:w-7 sm:h-7" /> GENERATE KONTEN
+            </button>
+          </div>
+
+          {/* PREVIEW TABS & RESULT CONTAINER */}
+          <div ref={previewResultRef} className="scroll-mt-24 bg-[#15171e] border border-gray-800/60 rounded-2xl overflow-hidden shadow-2xl mb-8">
+             <div className="flex border-b border-gray-800 bg-[#0d0f14] overflow-x-auto scrollbar-hide">
+                <button onClick={() => setPreviewTab('youtube')} className={`flex-1 py-4 px-4 text-sm font-bold flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${previewTab === 'youtube' ? 'bg-[#15171e] text-red-500 border-t-2 border-red-500' : 'text-gray-500 hover:text-gray-300'}`}><Youtube className="w-5 h-5"/> YOUTUBE</button>
+                <button onClick={() => setPreviewTab('tiktok')} className={`flex-1 py-4 px-4 text-sm font-bold flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${previewTab === 'tiktok' ? 'bg-[#15171e] text-white border-t-2 border-gray-300' : 'text-gray-500 hover:text-gray-300'}`}>TIKTOK</button>
+                <button onClick={() => setPreviewTab('instagram')} className={`flex-1 py-4 px-4 text-sm font-bold flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${previewTab === 'instagram' ? 'bg-[#15171e] text-pink-500 border-t-2 border-pink-500' : 'text-gray-500 hover:text-gray-300'}`}><Instagram className="w-5 h-5"/> INSTAGRAM</button>
+                <button onClick={() => setPreviewTab('facebook')} className={`flex-1 py-4 px-4 text-sm font-bold flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${previewTab === 'facebook' ? 'bg-[#15171e] text-blue-500 border-t-2 border-blue-500' : 'text-gray-500 hover:text-gray-300'}`}><Facebook className="w-5 h-5"/> FACEBOOK</button>
+             </div>
+
+             <div className="p-6 md:p-8">
+                {isGeneratingContent ? (
+                  <div className="flex flex-col items-center justify-center min-h-[300px] text-center">
+                    <Loader2 className="w-12 h-12 text-green-500 animate-spin mb-4" />
+                    <h4 className="text-white font-bold text-lg mb-2">Meracik Konten Multi-Platform...</h4>
+                    <p className="text-gray-500 text-sm max-w-md">AI sedang menyusun variasi judul, caption, dan pin komentar interaktif untuk platform {previewTab.toUpperCase()}.</p>
+                  </div>
+                ) : contentError ? (
+                  <div className="flex flex-col items-center justify-center min-h-[200px] text-center text-red-400">
+                    <AlertCircle className="w-10 h-10 mb-3 opacity-50" />
+                    <h4 className="font-bold mb-1">Gagal Membuat Konten</h4>
+                    <p className="text-sm opacity-80">{contentError}</p>
+                  </div>
+                ) : generatedContentResult ? (
+                  <div className="space-y-6 animate-in fade-in duration-500">
+                     <div className="flex items-center justify-between pb-4 border-b border-gray-800">
+                       <span className="text-xs font-bold tracking-widest text-green-400 bg-green-500/10 px-3 py-1 rounded-full uppercase flex items-center gap-1.5"><Check className="w-3.5 h-3.5"/> Judul, Caption & Pin Komentar Siap Pakai</span>
+                       <span className="text-xs text-gray-500 uppercase font-semibold">Platform: {previewTab}</span>
+                     </div>
+
+                     {/* 3 OPSI JUDUL */}
+                     <div className="bg-[#0d0f14] border border-gray-800 rounded-xl p-5">
+                       <div className="flex justify-between items-center mb-4">
+                         <span className="text-xs font-bold text-yellow-400 uppercase tracking-wider flex items-center gap-2">💡 3 Pilihan Judul ({previewTab.toUpperCase()})</span>
+                       </div>
+                       <div className="space-y-3">
+                         {(generatedContentResult[`judul_${previewTab}`] || ["Judul tidak tersedia."]).map((judul, idx) => (
+                           <div key={idx} className="text-white font-semibold text-sm bg-[#15171e] p-4 rounded-xl border border-gray-800/80 flex items-center justify-between gap-4 hover:border-gray-600 transition-colors">
+                             <div className="flex items-start gap-3 flex-1">
+                               <span className="text-green-500 font-bold">{idx + 1}.</span>
+                               <p className="flex-1 leading-relaxed">{judul}</p>
+                             </div>
+                             <button onClick={() => handleCopyText(`judul_${previewTab}_${idx}`, judul)} className="bg-gray-800 hover:bg-gray-700 p-2 rounded-lg text-gray-400 hover:text-white transition-colors flex-shrink-0" title="Salin judul">
+                               {copiedSection === `judul_${previewTab}_${idx}` ? <CheckCheck className="w-4 h-4 text-green-400" /> : <Copy className="w-4 h-4" />}
+                             </button>
+                           </div>
+                         ))}
+                       </div>
+                     </div>
+
+                     {/* DESKRIPSI / CAPTION */}
+                     <div className="bg-[#0d0f14] border border-gray-800 rounded-xl p-5">
+                       <div className="flex justify-between items-center mb-4">
+                         <span className="text-xs font-bold text-blue-400 uppercase tracking-wider flex items-center gap-2">📝 Caption / Deskripsi Video ({previewTab.toUpperCase()})</span>
+                       </div>
+                       <div className="text-white font-medium text-sm bg-[#15171e] p-4 rounded-xl border border-gray-800/80 flex items-start justify-between gap-4 hover:border-gray-600 transition-colors">
+                         <p className="flex-1 whitespace-pre-wrap leading-relaxed text-gray-300">
+                           {generatedContentResult[`deskripsi_${previewTab}`] || "Deskripsi tidak tersedia."}
+                         </p>
+                         <button onClick={() => handleCopyText(`deskripsi_${previewTab}`, generatedContentResult[`deskripsi_${previewTab}`] || "")} className="bg-gray-800 hover:bg-gray-700 p-2 rounded-lg text-gray-400 hover:text-white transition-colors flex-shrink-0 mt-1" title="Salin caption">
+                           {copiedSection === `deskripsi_${previewTab}` ? <CheckCheck className="w-4 h-4 text-green-400" /> : <Copy className="w-4 h-4" />}
+                         </button>
+                       </div>
+                     </div>
+
+                     {/* PIN KOMENTAR */}
+                     <div className="bg-[#0d0f14] border border-gray-800 rounded-xl p-5">
+                       <div className="flex justify-between items-center mb-4">
+                         <span className="text-xs font-bold text-purple-400 uppercase tracking-wider flex items-center gap-2"><MessageSquare className="w-4 h-4"/> 📌 Pin Komentar Interaktif ({previewTab.toUpperCase()})</span>
+                       </div>
+                       <div className="text-white font-medium text-sm bg-[#15171e] p-4 rounded-xl border border-gray-800/80 flex items-start justify-between gap-4 hover:border-gray-600 transition-colors">
+                         <p className="flex-1 whitespace-pre-wrap leading-relaxed text-purple-200">
+                           {generatedContentResult[`pin_${previewTab}`] || "Pin komentar tidak tersedia."}
+                         </p>
+                         <button onClick={() => handleCopyText(`pin_${previewTab}`, generatedContentResult[`pin_${previewTab}`] || "")} className="bg-gray-800 hover:bg-gray-700 p-2 rounded-lg text-gray-400 hover:text-white transition-colors flex-shrink-0 mt-1" title="Salin pin komentar">
+                           {copiedSection === `pin_${previewTab}` ? <CheckCheck className="w-4 h-4 text-green-400" /> : <Copy className="w-4 h-4" />}
+                         </button>
+                       </div>
+                     </div>
+                  </div>
+                ) : (
+                  <div className="text-center text-gray-500 flex flex-col items-center justify-center min-h-[250px]">
+                     <Layers className="w-12 h-12 mb-4 opacity-20" />
+                     <p>Area Pratinjau Konten Multi-Platform.<br/>Isi Topik Utama di form atas, lalu klik tombol hijau <b>GENERATE AFILIATE</b>.</p>
+                  </div>
+                )}
+             </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ==========================================
+// BAGIAN AUTENTIKASI UTAMA
+// ==========================================
+const App = () => {
+  // SETTING PASSWORD UNIVERSAL DI SINI
+  const PASSWORD_UNIVERSAL = "TETRAPISUPER123";
+  
+  // LINK GOOGLE SCRIPT KAMU SUDAH DIPASANG DI SINI:
+  const URL_APPS_SCRIPT = "https://script.google.com/macros/s/AKfycbyW_lr_glzNhgYT9rZU8yB7Rq0uv_0J3XktrW2Ni8hoWcpY1Z3AkC0qAlK8uKRTfaE/exec"; 
+
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [currentUser, setCurrentUser] = useState(null);
+  
+  const [inputEmail, setInputEmail] = useState('');
+  const [inputPassword, setInputPassword] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    const savedAuth = localStorage.getItem('simpelAI_MockAuthUser');
+    if (savedAuth) {
+      try {
+        const parsedUser = JSON.parse(savedAuth);
+        setCurrentUser(parsedUser);
+        setIsAuthenticated(true);
+      } catch (e) {
+        localStorage.removeItem('simpelAI_MockAuthUser');
+      }
+    }
+  }, []);
+
+  const handleSimulateLogin = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setIsLoading(true);
+
+    const emailToCheck = inputEmail.toLowerCase().trim();
+    const passwordToCheck = inputPassword.trim();
+    
+    if (!emailToCheck || !passwordToCheck) {
+      setErrorMsg('Harap masukkan email dan password.');
+      setIsLoading(false);
+      return;
+    }
+
+    // BYPASS ADMIN (Supaya kamu selaku admin tidak terkunci jika sheet error)
+    if (emailToCheck === 'admin@simpelai.com' && passwordToCheck === 'adminpassword') {
+      const adminUser = { email: emailToCheck, role: 'admin' };
+      setCurrentUser(adminUser);
+      setIsAuthenticated(true);
+      localStorage.setItem('simpelAI_MockAuthUser', JSON.stringify(adminUser));
+      setIsLoading(false);
+      return;
+    }
+
+    // 1. Cek Password Universal
+    if (passwordToCheck !== PASSWORD_UNIVERSAL) {
+       setErrorMsg('Akses Ditolak: Password salah!');
+       setIsLoading(false);
+       return;
+    }
+
+    // 2. Cek Email ke Google Sheets melalui Apps Script
+    try {
+      const response = await fetch(`${URL_APPS_SCRIPT}?email=${emailToCheck}`);
+      const data = await response.json();
+
+      if (data.success) {
+         const normalUser = { email: emailToCheck, role: 'user' };
+         setCurrentUser(normalUser);
+         setIsAuthenticated(true);
+         localStorage.setItem('simpelAI_MockAuthUser', JSON.stringify(normalUser));
+      } else {
+         setErrorMsg('Akses Ditolak: Email belum terdaftar. Gunakan email yang kamu pakai saat pembelian di Lynk.');
+      }
+    } catch (error) {
+      setErrorMsg('Terjadi kesalahan saat mengecek data. Pastikan koneksi internet lancar, atau URL Web App salah.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleLogout = () => {
+    setIsAuthenticated(false);
+    setCurrentUser(null);
+    localStorage.removeItem('simpelAI_MockAuthUser');
+  };
+
+  if (isAuthenticated && currentUser) {
+    return (
+      <MainGeneratorApp 
+        userEmail={currentUser.email} 
+        userRole={currentUser.role} 
+        onLogout={handleLogout} 
+      />
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#0b0c10] flex items-center justify-center p-4 selection:bg-yellow-500/30">
+      <div className="fixed top-0 left-1/2 -translate-x-1/2 w-[800px] h-[500px] bg-blue-900/10 rounded-full blur-[120px] pointer-events-none"></div>
+      
+      <div className="w-full max-w-md bg-[#15171e] border border-gray-800/60 rounded-3xl p-8 shadow-2xl relative z-10 animate-in zoom-in-95 duration-300">
+        <div className="text-center mb-8">
+          <div className="w-16 h-16 bg-gradient-to-br from-yellow-400 to-yellow-600 rounded-2xl mx-auto flex items-center justify-center mb-6 shadow-[0_0_30px_rgba(234,179,8,0.3)]">
+            <Lock className="w-8 h-8 text-black" />
+          </div>
+          <h1 className="text-3xl font-extrabold text-white mb-2 tracking-tight">Login Member</h1>
+          <p className="text-gray-400 text-sm">Masukkan Email & Password terdaftar untuk mengakses Simpel AI.</p>
+        </div>
+
+        {errorMsg && (
+          <div className="bg-red-500/10 border border-red-500/30 text-red-400 p-4 rounded-xl text-sm mb-6 flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
+            <p className="leading-relaxed">{errorMsg}</p>
+          </div>
+        )}
+
+        <div className="space-y-6">
+           <div className="bg-[#0a0b0f] p-5 rounded-2xl border border-gray-800">
+              <p className="text-xs font-bold text-gray-500 mb-4 tracking-wider">FORM LOGIN MEMBER</p>
+              <form onSubmit={handleSimulateLogin} className="space-y-3">
+                 <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
+                    <input 
+                      type="email" 
+                      value={inputEmail}
+                      onChange={(e) => setInputEmail(e.target.value)}
+                      placeholder="email@gmail.com" 
+                      className="w-full bg-[#15171e] border border-gray-700 rounded-xl py-3 pl-10 pr-4 text-white focus:border-yellow-500 focus:outline-none transition-colors text-sm"
+                      required
+                    />
+                 </div>
+                 <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
+                    <input 
+                      type="password" 
+                      value={inputPassword}
+                      onChange={(e) => setInputPassword(e.target.value)}
+                      placeholder="Password Universal" 
+                      className="w-full bg-[#15171e] border border-gray-700 rounded-xl py-3 pl-10 pr-4 text-white focus:border-yellow-500 focus:outline-none transition-colors text-sm"
+                      required
+                    />
+                 </div>
+                 <button 
+                   type="submit" 
+                   disabled={isLoading}
+                   className="w-full py-3 bg-yellow-500 hover:bg-yellow-400 text-black font-bold rounded-xl transition-colors flex items-center justify-center gap-2 shadow-lg text-sm mt-2"
+                 >
+                   {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Masuk (Login)"}
+                 </button>
+              </form>
+           </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default App;
